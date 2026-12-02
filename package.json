@@ -1,0 +1,23 @@
+{
+    "name": "com.polyphase.xr.view",
+    "displayName": "View Cursor and Edge Fade",
+    "author": "Justin Jaro",
+    "description": "For head-worn displays. ViewCursor is a cursor fixed to the middle of the view: look at a widget or a 3D node and it gets OnViewEntered, OnViewExited and OnViewClicked, with clicks from looking for a moment, a key, a gamepad button or Lua. EdgeFade3D fades meshes out as they near the edge of the view, so a 3D HUD never gets cut off hard by a small field of view. Works on every platform, with or without glasses.",
+    "version": "0.1.0",
+    "tags": ["xr", "ar", "vr", "gaze", "cursor", "hud", "ui", "input"],
+    "native": {
+        "target": "engine",
+        "sourceDir": "Source",
+        "binaryName": "com.polyphase.xr.view",
+        "entrySymbol": "PolyphasePlugin_GetDesc",
+        "apiVersion": 9
+    },
+    "nativePerPlatform": {
+        "Windows": {},
+        "Linux": {},
+        "Android": {},
+        "GameCube": {},
+        "Wii": {},
+        "3DS": {}
+    }
+}
