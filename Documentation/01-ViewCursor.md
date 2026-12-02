@@ -11,6 +11,7 @@ draws as a dot, so it needs no layout.
 | Property | Default | What it does |
 |---|---|---|
 | Dwell Seconds | 1 | Look at the same thing this long to click it. 0 turns it off. |
+| Dwell While Pointing | off | Keep looking-to-click while something else points. |
 | Click Keys | on | Enter, Space and gamepad A click. |
 | Widgets | on | Look for widgets under the cursor. |
 | 3D Nodes | on | Look for 3D nodes along the view. |
@@ -72,6 +73,19 @@ Space and A once they are selected, so the cursor leaves those to the button.
 
 Looking-to-click fires once. Look away and back to click again. Keys and
 `View.Click()` click every time.
+
+## Pointing with something else
+
+`View.SetPointer(origin, direction)` points along a ray instead of the view. Call
+it every frame. The cursor moves to where the ray crosses the screen, widgets are
+found at that spot, and 3D nodes along the ray. A pointer that has not been set
+for a quarter of a second has gone, and the head takes over again.
+`View.ClearPointer()` hands back straight away, and `View.IsPointing()` says
+which is in use.
+
+Point from the eye, not from the hand, when the pointer is a tracked hand seen
+through the glasses: a ray from the camera through the fingertip lands on what
+you see the fingertip over.
 
 ## Head-locked UI
 

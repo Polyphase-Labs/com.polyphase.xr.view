@@ -24,6 +24,10 @@
 //   View.GetDwellProgress()     0 to 1 while looking-to-click counts down
 //   View.GetHitPosition()       where the cursor meets the 3D scene, or nil
 //   View.SetPaused(paused)      stop finding things, for example while a menu animates
+//   View.SetPointer(origin, direction)
+//                               point along this ray instead of the view, for this frame
+//   View.ClearPointer()         go back to the view straight away
+//   View.IsPointing()           true while something else is pointing
 //   View.GetEdgeFactor(position, radius [, margin])
 //                               how visible a sphere is, 0 at the edge of the view to 1
 //
@@ -37,6 +41,9 @@ struct View_Lua
     static int GetDwellProgress(lua_State* L);
     static int GetHitPosition(lua_State* L);
     static int SetPaused(lua_State* L);
+    static int SetPointer(lua_State* L);
+    static int ClearPointer(lua_State* L);
+    static int IsPointing(lua_State* L);
     static int GetEdgeFactor(lua_State* L);
 
     static void Bind();

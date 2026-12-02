@@ -21,6 +21,11 @@
 // A click comes from looking at the same thing for Dwell Seconds, from Enter, Space or a
 // gamepad's A button, or from Lua: View.Click().
 //
+// Something else can point instead of the head: call SetPointer (View.SetPointer from Lua)
+// every frame with a ray, from a tracked hand say. The cursor follows that ray and moves on
+// screen to match. Stop calling it, or call ClearPointer, and the cursor goes back to the
+// middle of the view.
+//
 // The node draws itself as the round cursor. Keep it last in the UI so it draws on top.
 class ViewCursor : public Quad
 {
@@ -46,18 +51,28 @@ public:
     void SetPaused(bool paused);
     bool IsPaused() const { return mPaused; }
 
+    // Point along this ray instead of the view. Lasts a moment, so call it every frame.
+    void SetPointer(const glm::vec3& origin, const glm::vec3& direction);
+    void ClearPointer();
+    bool IsPointing() const { return mPointerAge < kPointerLifetime; }
+    glm::vec2 GetScreenPosition() const { return mScreenPosition; }
+
     static ViewCursor* GetActive();
 
 protected:
     Node* FindWidgetTarget(float x, float y);
-    Node* FindNodeTarget();
+    Node* FindNodeTarget(const glm::vec3& start, const glm::vec3& direction);
+    bool ProjectToScreen(const glm::vec3& worldPos, glm::vec2& outScreen);
     void SetTarget(Node* target);
     void UpdateLook(float deltaTime);
 
     static bool IsTarget(Node* node);
     static void Fire(Node* node, const char* function, const char* signal);
 
+    static constexpr float kPointerLifetime = 0.25f;
+
     float mDwellSeconds = 1.0f;     // 0 turns looking-to-click off
+    bool mDwellWhilePointing = false; // a pointer usually brings its own click, a pinch say
     bool mClickKeys = true;         // Enter, Space and gamepad A click
     bool mWidgets = true;
     bool mNodes = true;
@@ -76,6 +91,11 @@ protected:
     bool mPaused = false;
     bool mHasHit = false;
     glm::vec3 mHitPosition = {};
+
+    glm::vec3 mPointerOrigin = {};
+    glm::vec3 mPointerDirection = { 0.0f, 0.0f, -1.0f };
+    float mPointerAge = 1000.0f;
+    glm::vec2 mScreenPosition = {};
 
     static ViewCursor* sActive;
 };

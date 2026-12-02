@@ -78,6 +78,33 @@ int View_Lua::SetPaused(lua_State* L)
     return 0;
 }
 
+int View_Lua::SetPointer(lua_State* L)
+{
+    glm::vec4 origin = CHECK_VECTOR(L, 1);
+    glm::vec4 direction = CHECK_VECTOR(L, 2);
+    if (ViewCursor* cursor = ViewCursor::GetActive())
+    {
+        cursor->SetPointer(glm::vec3(origin), glm::vec3(direction));
+    }
+    return 0;
+}
+
+int View_Lua::ClearPointer(lua_State* /*L*/)
+{
+    if (ViewCursor* cursor = ViewCursor::GetActive())
+    {
+        cursor->ClearPointer();
+    }
+    return 0;
+}
+
+int View_Lua::IsPointing(lua_State* L)
+{
+    ViewCursor* cursor = ViewCursor::GetActive();
+    lua_pushboolean(L, (cursor != nullptr && cursor->IsPointing()) ? 1 : 0);
+    return 1;
+}
+
 int View_Lua::GetEdgeFactor(lua_State* L)
 {
     glm::vec4 position = CHECK_VECTOR(L, 1);
@@ -113,6 +140,9 @@ void View_Lua::Bind()
     REGISTER_TABLE_FUNC(L, tableIdx, GetDwellProgress);
     REGISTER_TABLE_FUNC(L, tableIdx, GetHitPosition);
     REGISTER_TABLE_FUNC(L, tableIdx, SetPaused);
+    REGISTER_TABLE_FUNC(L, tableIdx, SetPointer);
+    REGISTER_TABLE_FUNC(L, tableIdx, ClearPointer);
+    REGISTER_TABLE_FUNC(L, tableIdx, IsPointing);
     REGISTER_TABLE_FUNC(L, tableIdx, GetEdgeFactor);
 
     lua_setglobal(L, "View");

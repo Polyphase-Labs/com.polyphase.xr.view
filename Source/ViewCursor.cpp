@@ -10,6 +10,7 @@
 #include "Log.h"
 
 #include <algorithm>
+#include <cmath>
 
 FORCE_LINK_DEF(ViewCursor);
 DEFINE_NODE(ViewCursor, Quad);
@@ -41,6 +42,7 @@ void ViewCursor::GatherProperties(std::vector<Property>& outProps)
     SCOPED_CATEGORY("View Cursor");
 
     outProps.push_back(Property(DatumType::Float, "Dwell Seconds", this, &mDwellSeconds));
+    outProps.push_back(Property(DatumType::Bool, "Dwell While Pointing", this, &mDwellWhilePointing));
     outProps.push_back(Property(DatumType::Bool, "Click Keys", this, &mClickKeys));
     outProps.push_back(Property(DatumType::Bool, "Widgets", this, &mWidgets));
     outProps.push_back(Property(DatumType::Bool, "3D Nodes", this, &mNodes));
@@ -192,18 +194,16 @@ Node* ViewCursor::FindWidgetTarget(float x, float y)
     return found;
 }
 
-Node* ViewCursor::FindNodeTarget()
+Node* ViewCursor::FindNodeTarget(const glm::vec3& start, const glm::vec3& direction)
 {
     mHasHit = false;
     World* world = GetWorld();
-    Camera3D* camera = (world != nullptr) ? world->GetActiveCamera() : nullptr;
-    if (camera == nullptr)
+    if (world == nullptr)
     {
         return nullptr;
     }
 
-    const glm::vec3 start = camera->GetWorldPosition();
-    const glm::vec3 end = start + camera->GetForwardVector() * mMaxDistance;
+    const glm::vec3 end = start + direction * mMaxDistance;
     RayTestResult result;
     world->RayTest(start, end, uint8_t(mCollisionMask & 0xFF), result);
     if (result.mHitNode == nullptr)
@@ -221,6 +221,48 @@ Node* ViewCursor::FindNodeTarget()
         }
     }
     return nullptr;
+}
+
+bool ViewCursor::ProjectToScreen(const glm::vec3& worldPos, glm::vec2& outScreen)
+{
+    World* world = GetWorld();
+    Camera3D* camera = (world != nullptr) ? world->GetActiveCamera() : nullptr;
+    if (camera == nullptr)
+    {
+        return false;
+    }
+    const glm::vec4 view = camera->CalculateViewMatrix() * glm::vec4(worldPos, 1.0f);
+    const float depth = -view.z;
+    const float tanX = std::tan(glm::radians(camera->GetFieldOfViewX()) * 0.5f);
+    const float tanY = std::tan(glm::radians(camera->GetFieldOfViewY()) * 0.5f);
+    if (depth <= 0.0001f || tanX <= 0.0f || tanY <= 0.0f)
+    {
+        return false;
+    }
+    // The UI is laid out over the whole window, and in stereo each eye shows that same layout.
+    const EngineState* state = GetEngineState();
+    const float ndcX = view.x / (depth * tanX);
+    const float ndcY = view.y / (depth * tanY);
+    outScreen.x = (ndcX + 1.0f) * 0.5f * float(state->mWindowWidth);
+    outScreen.y = (1.0f - ndcY) * 0.5f * float(state->mWindowHeight);
+    return true;
+}
+
+void ViewCursor::SetPointer(const glm::vec3& origin, const glm::vec3& direction)
+{
+    const float length = glm::length(direction);
+    if (length < 0.0001f)
+    {
+        return;
+    }
+    mPointerOrigin = origin;
+    mPointerDirection = direction / length;
+    mPointerAge = 0.0f;
+}
+
+void ViewCursor::ClearPointer()
+{
+    mPointerAge = 1000.0f;
 }
 
 void ViewCursor::SetTarget(Node* target)
@@ -305,20 +347,36 @@ void ViewCursor::UpdateLook(float deltaTime)
 {
     Node* target = nullptr;
 
-    if (!mPaused)
+    const EngineState* state = GetEngineState();
+    mScreenPosition = glm::vec2(float(state->mWindowWidth) * 0.5f, float(state->mWindowHeight) * 0.5f);
+
+    World* world = GetWorld();
+    Camera3D* camera = (world != nullptr) ? world->GetActiveCamera() : nullptr;
+    const bool pointing = IsPointing();
+
+    if (!mPaused && camera != nullptr)
     {
-        const EngineState* state = GetEngineState();
-        const float cx = float(state->mWindowWidth) * 0.5f;
-        const float cy = float(state->mWindowHeight) * 0.5f;
+        glm::vec3 start = camera->GetWorldPosition();
+        glm::vec3 direction = camera->GetForwardVector();
+        if (pointing)
+        {
+            start = mPointerOrigin;
+            direction = mPointerDirection;
+            glm::vec2 screen;
+            if (ProjectToScreen(start + direction, screen))
+            {
+                mScreenPosition = screen;
+            }
+        }
 
         // Widgets draw over the scene, so they win.
         if (mWidgets)
         {
-            target = FindWidgetTarget(cx, cy);
+            target = FindWidgetTarget(mScreenPosition.x, mScreenPosition.y);
         }
         if (target == nullptr && mNodes)
         {
-            target = FindNodeTarget();
+            target = FindNodeTarget(start, direction);
         }
     }
 
@@ -331,7 +389,8 @@ void ViewCursor::UpdateLook(float deltaTime)
     }
 
     mDwell += deltaTime;
-    if (mDwellSeconds > 0.0f && !mDwellDone && mDwell >= mDwellSeconds)
+    const bool dwell = mDwellSeconds > 0.0f && (!pointing || mDwellWhilePointing);
+    if (dwell && !mDwellDone && mDwell >= mDwellSeconds)
     {
         Click();
         target = mTarget.Get();
@@ -356,6 +415,7 @@ void ViewCursor::Tick(float deltaTime)
 {
     Quad::Tick(deltaTime);
 
+    mPointerAge += deltaTime;
     UpdateLook(deltaTime);
 
     // The look of the cursor: small at rest, bigger over something, closing in while
@@ -363,7 +423,8 @@ void ViewCursor::Tick(float deltaTime)
     const bool over = mTarget.Get() != nullptr;
     float size = over ? mHoverSize : mSize;
     glm::vec4 color = over ? mHoverColor : mRestColor;
-    if (over && mDwellSeconds > 0.0f && !mDwellDone)
+    const bool dwell = mDwellSeconds > 0.0f && (!IsPointing() || mDwellWhilePointing);
+    if (over && dwell && !mDwellDone)
     {
         const float t = GetDwellProgress();
         size = glm::mix(mHoverSize, mSize, t);
@@ -376,8 +437,11 @@ void ViewCursor::Tick(float deltaTime)
         size = mHoverSize * 1.3f;
     }
 
+    // Anchored to the middle of the screen, so the offset is from the middle.
+    const EngineState* state = GetEngineState();
+    const glm::vec2 offset = mScreenPosition - glm::vec2(float(state->mWindowWidth), float(state->mWindowHeight)) * 0.5f;
     SetDimensions(size, size);
-    SetPosition(-size * 0.5f, -size * 0.5f);
+    SetPosition(offset.x - size * 0.5f, offset.y - size * 0.5f);
     SetCornerRadius(size * 0.5f);
     SetColor(color);
 }

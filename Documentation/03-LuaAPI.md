@@ -13,6 +13,9 @@ nothing and return nil, 0 or false.
 | `View.GetDwellProgress()` | 0 to 1 while looking-to-click counts down. |
 | `View.GetHitPosition()` | Where the cursor's ray meets the 3D scene, as a Vec, or nil. It is set for any hit, target or not. |
 | `View.SetPaused(paused)` | Stops looking for targets, and leaves the current one. |
+| `View.SetPointer(origin, direction)` | Point along this ray instead of the view. Call it every frame; it lasts a quarter of a second. |
+| `View.ClearPointer()` | Go back to the view straight away. |
+| `View.IsPointing()` | True while something else is pointing. |
 | `View.GetEdgeFactor(position, radius, margin)` | How visible a sphere is, from 0 at the edge of the view to 1. Radius and margin are optional (0 and 0.25). Needs only a camera, no cursor. |
 
 ## Events

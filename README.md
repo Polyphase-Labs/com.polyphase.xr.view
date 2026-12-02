@@ -60,6 +60,23 @@ door:ConnectSignal("ViewClicked", self, function() self:OpenDoor() end)
 - `View.Click()` from Lua, for anything else: a pinch from the MediaPipe addon,
   a Bluetooth ring, a phone tap.
 
+### Pointing with something else
+
+The head is the default pointer. Anything that can give a ray each frame can
+take over: a tracked hand, a controller with a pose, a laser pointer prop.
+
+```lua
+View.SetPointer(origin, direction)   -- call every frame while pointing
+```
+
+The cursor follows the ray and moves on screen to match. When the calls stop,
+it goes back to the head a quarter of a second later. Looking-to-click is off
+while something else points, since it usually brings its own click (a pinch, a
+trigger). Tick **Dwell While Pointing** to keep it.
+
+The MediaPipe addon (`com.polyphase.vision.mediapipe`) has a `HandPointer`
+script that does this with your hand through the glasses' camera.
+
 ### Head-locked UI
 
 Widgets are drawn in screen space, so on glasses they move with your head and
